@@ -35,7 +35,7 @@ else {
 }
 
 $CRED_FILE = "$env:USERPROFILE\.cloudflared\$TUNNEL_ID.json"
-$CONFIG_FILE = "$env:USERPROFILE\.cloudflared\config.yml"
+$CONFIG_FILE = "$PSScriptRoot\config.yml"
 $SERVICE_NAME = "cloudflared"
 $DISPLAY_NAME = "Cloudflare Tunnel"
 $DESCRIPTION = "Cloudflare Tunnel (cloudflared) - Secure tunnel to Cloudflare network"
@@ -106,11 +106,17 @@ if (-not (Test-Path $CRED_FILE)) {
     # Don't exit - let user decide
 }
 
+# --- 5b. Verify config file exists ---
+if (-not (Test-Path $CONFIG_FILE)) {
+    Write-Error "Config file not found at: $CONFIG_FILE"
+    exit 1
+}
+
 # --- 6. Install the Windows Service using NSSM ---
 Write-Host "Installing Windows service: $SERVICE_NAME"
 
-# Build the command line arguments
-$args = "tunnel --credentials-file `"$CRED_FILE`" run $TUNNEL_ID"
+# Build the command line arguments using config file
+$args = "tunnel --config `"$CONFIG_FILE`" run"
 
 # Install service
 & $NSSM_EXE install $SERVICE_NAME $CLOUDFLARED_EXE $args
