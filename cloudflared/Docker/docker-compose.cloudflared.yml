@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  cloudflared:
+    build:
+      context: .
+      dockerfile: Dockerfile.cloudflared
+      args:
+        TUNNEL_ID: ${TUNNEL_ID}
+        CRED_FILE_NAME: ${CRED_FILE_NAME:-${TUNNEL_ID}.json}
+    container_name: cloudflared-tunnel
+    restart: unless-stopped
+    network_mode: host
+    # If you prefer bridge mode (no host network), use:
+    # network_mode: bridge
+    # ports:
+    #   - "8080:8080"  # Only needed if you expose local services via ingress rules
+    volumes:
+      - ./cloudflared-logs:/home/cloudflared/.cloudflared/logs
+    environment:
+      - TUNNEL_ID=${TUNNEL_ID}
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "info", "${TUNNEL_ID}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Usage:
+# 1. Ensure credentials file exists in this directory: ./<TUNNEL_ID>.json
+# 2. Run: docker compose -f docker-compose.cloudflared.yml up -d
+# 3. View logs: docker compose -f docker-compose.cloudflared.yml logs -f

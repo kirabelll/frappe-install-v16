@@ -1,0 +1,35 @@
+# Cloudflare Tunnel (cloudflared) Docker Image
+# Runs cloudflared as a container with your tunnel credentials
+
+FROM cloudflare/cloudflared:latest
+
+# --- Build args ---
+ARG TUNNEL_ID
+ARG CRED_FILE_NAME
+
+# --- Labels ---
+LABEL maintainer="Cloudflare Tunnel"
+LABEL description="Cloudflare Tunnel container for tunnel ${TUNNEL_ID}"
+
+# --- Create non-root user ---
+RUN addgroup -g 1000 -S cloudflared \
+    && adduser -u 1000 -S cloudflared -G cloudflared
+
+# --- Create credentials directory ---
+RUN mkdir -p /home/cloudflared/.cloudflared \
+    && chown -R cloudflared:cloudflared /home/cloudflared
+
+# --- Copy credentials file (expects it at build context root) ---
+COPY --chown=cloudflared:cloudflared ${CRED_FILE_NAME} /home/cloudflared/.cloudflared/${TUNNEL_ID}.json
+
+# --- Switch to non-root user ---
+USER cloudflared
+WORKDIR /home/cloudflared
+
+# --- Health check ---
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD cloudflared tunnel info ${TUNNEL_ID} || exit 1
+
+# --- Entrypoint ---
+ENTRYPOINT ["cloudflared"]
+CMD ["tunnel", "--credentials-file", "/home/cloudflared/.cloudflared/${TUNNEL_ID}.json", "run", "${TUNNEL_ID}"]
